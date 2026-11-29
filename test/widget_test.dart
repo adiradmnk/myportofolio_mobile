@@ -264,6 +264,180 @@ void main() {
     expect(backend.activeTokens, isEmpty);
   });
 
+  testWidgets('Daftar pengalaman publik, detail menampilkan seluruh field', (
+    WidgetTester tester,
+  ) async {
+    final backend = await _pumpApp(tester);
+
+    await tester.tap(find.text('Lihat Pengalaman'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daftar Pengalaman'), findsOneWidget);
+    expect(find.text('Asisten Dosen PBP'), findsOneWidget);
+    expect(
+      find.textContaining('Part-Time · Agu 2026 – Sekarang'),
+      findsOneWidget,
+    );
+    // GET publik: tidak ada header Authorization.
+    expect(backend.requests.last.headers['Authorization'], isNull);
+
+    await tester.tap(find.text('Asisten Dosen PBP'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail Pengalaman'), findsOneWidget);
+    expect(find.text('Part-Time'), findsOneWidget);
+    expect(find.text('Masih berlangsung'), findsWidgets);
+    expect(find.text('01/08/2026'), findsOneWidget);
+    expect(find.text('1 (adriana)'), findsOneWidget);
+  });
+
+  testWidgets('Daftar pengalaman: error dengan Coba Lagi dan kondisi kosong', (
+    WidgetTester tester,
+  ) async {
+    final backend = await _pumpApp(tester);
+    backend.failExperiences = true;
+
+    await _openDrawerItem(tester, 'Experience List');
+    expect(find.textContaining('Server sedang bermasalah'), findsOneWidget);
+
+    backend
+      ..failExperiences = false
+      ..experiences.clear();
+    await tester.tap(find.text('Coba Lagi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada pengalaman.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Tambah dari daftar: login, POST, lalu daftar langsung diperbarui',
+    (WidgetTester tester) async {
+      final backend = await _pumpApp(tester);
+      await _openDrawerItem(tester, 'Experience List');
+
+      await tester.tap(find.text('Tambah'));
+      await tester.pumpAndSettle();
+      await _login(tester);
+      expect(find.text('Add Experience Form'), findsOneWidget);
+
+      final save = find.text('Simpan');
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Judul Pengalaman'),
+        'Software Engineer Intern',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Deskripsi'),
+        'Membangun fitur aplikasi mobile.',
+      );
+      await tester.ensureVisible(find.text('Masih berlangsung'));
+      await tester.tap(find.text('Masih berlangsung'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      expect(
+        _inDialog('Judul Pengalaman: Software Engineer Intern'),
+        findsOneWidget,
+      );
+      expect(backend.requests.last.method, 'POST');
+      expect(
+        backend.requests.last.headers['Authorization'],
+        'Token ${FakeBackend.validToken}',
+      );
+
+      await tester.tap(find.text('Lihat Daftar'));
+      await tester.pumpAndSettle();
+
+      // Kembali ke daftar yang sudah dimuat ulang dari server.
+      expect(find.text('Daftar Pengalaman'), findsOneWidget);
+      expect(find.text('Software Engineer Intern'), findsOneWidget);
+      expect(find.text('Asisten Dosen PBP'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Edit (PATCH) dan hapus (DELETE) dari halaman detail', (
+    WidgetTester tester,
+  ) async {
+    final backend = await _pumpApp(tester);
+    await _openDrawerItem(tester, 'Experience List');
+    await tester.tap(find.text('Asisten Dosen PBP'));
+    await tester.pumpAndSettle();
+
+    // Edit butuh login; formulir terisi data lama.
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pumpAndSettle();
+    await _login(tester);
+    expect(find.text('Edit Experience'), findsOneWidget);
+    expect(find.text('Asisten Dosen PBP'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Judul Pengalaman'),
+      'Asisten Dosen PBP 2026',
+    );
+    await tester.ensureVisible(find.text('Simpan'));
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(backend.requests.last.method, 'PATCH');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    // Kembali ke daftar dengan judul baru.
+    expect(find.text('Asisten Dosen PBP 2026'), findsOneWidget);
+
+    await tester.tap(find.text('Asisten Dosen PBP 2026'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Hapus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus').last);
+    await tester.pumpAndSettle();
+
+    // Setelah DELETE, daftar memuat ulang (GET) dari server.
+    expect(
+      backend.requests.map((r) => r.method),
+      containsAllInOrder(['DELETE', 'GET']),
+    );
+    expect(find.text('Daftar Pengalaman'), findsOneWidget);
+    expect(find.text('Belum ada pengalaman.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'POST pengalaman dengan token dicabut (401) meminta login ulang',
+    (WidgetTester tester) async {
+      final backend = await _pumpApp(tester);
+      await tester.tap(find.text('Tambah Pengalaman'));
+      await tester.pumpAndSettle();
+      await _login(tester);
+
+      // Simulasi token dihapus lewat Django Admin.
+      backend.activeTokens.clear();
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Judul Pengalaman'),
+        'Volunteer',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Deskripsi'),
+        'Kegiatan sosial.',
+      );
+      await tester.ensureVisible(find.text('Masih berlangsung'));
+      await tester.tap(find.text('Masih berlangsung'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Simpan'));
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(ElevatedButton, 'Login'), findsOneWidget);
+      expect(find.textContaining('Silakan login ulang'), findsOneWidget);
+      expect(backend.experiences, hasLength(1));
+
+      // Login ulang lalu simpan kembali berhasil.
+      await _login(tester);
+      await tester.ensureVisible(find.text('Simpan'));
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+      expect(_inDialog('Judul Pengalaman: Volunteer'), findsOneWidget);
+      expect(backend.experiences, hasLength(2));
+    },
+  );
+
   testWidgets(
     'Formulir pengalaman menolak input kosong lalu menampilkan dialog',
     (WidgetTester tester) async {
@@ -312,10 +486,20 @@ void main() {
       expect(_inDialog('Kategori: Full-Time'), findsOneWidget);
       expect(_inDialog('Tanggal Selesai: Masih berlangsung'), findsOneWidget);
 
-      await tester.tap(find.text('OK'));
+      // "Tambah Lagi" menutup dialog, mengosongkan formulir, tetap di sini.
+      await tester.tap(find.text('Tambah Lagi'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('Add Experience Form'), findsOneWidget);
+      // Isi field kosong lagi ("Software Engineer Intern" yang tersisa
+      // hanyalah hintText, jadi yang dicek adalah isi controller-nya).
+      final titleField = tester.widget<EditableText>(
+        find.descendant(
+          of: find.widgetWithText(TextFormField, 'Judul Pengalaman'),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(titleField.controller.text, isEmpty);
     },
   );
 }
