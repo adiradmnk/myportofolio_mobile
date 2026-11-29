@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
@@ -8,7 +9,7 @@ import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:provider/provider.dart';
 
 /// Penanda halaman yang sedang aktif, dipakai untuk menyorot opsi drawer.
-enum DrawerPage { home, projects, addProject, addExperience }
+enum DrawerPage { home, projects, addProject, experiences, addExperience }
 
 /// Drawer yang sama untuk halaman utama, daftar proyek, dan semua formulir.
 class LeftDrawer extends StatelessWidget {
@@ -124,6 +125,16 @@ class LeftDrawer extends StatelessWidget {
               DrawerPage.addProject,
               (_) => const ProjectFormPage(),
               requiresLogin: true,
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.work_history_outlined),
+            title: const Text('Experience List'),
+            selected: current == DrawerPage.experiences,
+            onTap: () => _navigate(
+              context,
+              DrawerPage.experiences,
+              (_) => const ExperienceListScreen(),
             ),
           ),
           ListTile(
