@@ -43,13 +43,16 @@ class SaveButton extends StatelessWidget {
 /// Menampilkan ringkasan isian formulir dalam [AlertDialog].
 ///
 /// [entries] berisi pasangan label dan nilai, ditampilkan berurutan.
-/// Dialog ditutup dengan tombol OK dan pengguna kembali ke formulir.
-Future<void> showSummaryDialog(
+/// [actions] memetakan label tombol ke nilai yang dikembalikan saat tombol
+/// itu ditekan. Default-nya satu tombol OK yang menutup dialog dan
+/// mengembalikan pengguna ke formulir (mengembalikan `null`).
+Future<T?> showSummaryDialog<T>(
   BuildContext context, {
   required String title,
   required Map<String, String> entries,
+  Map<String, T?>? actions,
 }) {
-  return showDialog<void>(
+  return showDialog<T>(
     context: context,
     builder: (context) {
       return AlertDialog(
@@ -78,10 +81,11 @@ Future<void> showSummaryDialog(
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
+          for (final action in (actions ?? <String, T?>{'OK': null}).entries)
+            TextButton(
+              onPressed: () => Navigator.pop(context, action.value),
+              child: Text(action.key),
+            ),
         ],
       );
     },
