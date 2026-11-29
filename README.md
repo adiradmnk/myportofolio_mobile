@@ -1,6 +1,9 @@
 # MyPortfolio Mobile
 
-Aplikasi mobile Flutter untuk portofolio pribadi milik **Adriana Ainurrahmah Damanik** (NPM 2506656375, kelas PBP E). Aplikasi ini adalah perluasan dari website portofolio Django ([`adiradmnk/myportofolio`](https://github.com/adiradmnk/myportofolio)) ke ranah mobile, dikerjakan untuk mata kuliah Pemrograman Berbasis Platform (PBP) Fasilkom UI, Gasal 2026/2027. Sejak Tutorial 10, aplikasi mengambil dan mengirim data proyek ke REST API Django dengan autentikasi token.
+Aplikasi mobile Flutter untuk portofolio pribadi milik **Adriana Ainurrahmah Damanik** (NPM 2506656375, kelas PBP E). Aplikasi ini adalah perluasan dari website portofolio Django ([`adiradmnk/myportofolio`](https://github.com/adiradmnk/myportofolio)) ke ranah mobile, dikerjakan untuk mata kuliah Pemrograman Berbasis Platform (PBP) Fasilkom UI, Gasal 2026/2027. Sejak Tutorial 10 dan Tugas 9, aplikasi membaca dan menulis data **Project** dan **Experience** ke REST API Django: baca bersifat publik, sedangkan tulis membutuhkan autentikasi token.
+
+- Backend Django: [`adiradmnk/myportofolio`](https://github.com/adiradmnk/myportofolio)
+- API yang di-deploy: `https://adriana-ainurrahmah-myportofolio.pws.cs.ui.ac.id/api/v1/` (`projects/`, `experience/`, `auth/token/`, `auth/logout/`)
 
 [![CI](https://github.com/adiradmnk/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/adiradmnk/myportofolio_mobile/actions/workflows/main.yaml)
 
@@ -8,15 +11,16 @@ Aplikasi mobile Flutter untuk portofolio pribadi milik **Adriana Ainurrahmah Dam
 
 **Halaman utama (`MyHomePage`, `lib/screens/menu.dart`)**
 - Tiga `InfoCard` berisi NPM, Name, dan Class. Lebarnya dibagi rata dengan `Expanded` dan tingginya disamakan dengan `IntrinsicHeight`, jadi tetap muat di layar ponsel.
-- Empat `ItemCard` dalam `GridView` dengan warna latar berbeda yang disimpan di model `ItemHomepage` (`name`, `icon`, `color`, `destination`, `requiresLogin`, `action`):
+- Lima `ItemCard` dalam `GridView` dengan warna latar berbeda yang disimpan di model `ItemHomepage` (`name`, `icon`, `color`, `destination`, `requiresLogin`, `action`):
   - **Lihat Proyek** (`Icons.folder`, biru): membuka `ProjectListScreen` (tanpa login).
   - **Tambah Proyek** (`Icons.add_circle`, hijau): meminta login jika belum, lalu membuka `ProjectFormPage` dengan `Navigator.push()`.
+  - **Lihat Pengalaman** (`Icons.work_history`, teal): membuka `ExperienceListScreen` (tanpa login).
   - **Tambah Pengalaman** (`Icons.work`, ungu): meminta login jika belum, lalu membuka `ExperienceFormPage` dengan `Navigator.push()`.
   - **Logout** (`Icons.logout`, merah): mencabut token (`POST /api/v1/auth/logout/`) jika sudah login.
 - Setiap tombol menampilkan SnackBar "Kamu telah menekan tombol [Nama Tombol]!".
 
 **Drawer (`LeftDrawer`, `lib/widgets/left_drawer.dart`)**
-- Opsi **Home**, **Project List**, **Add Project**, **Add Experience**, serta **Login** atau **Logout** (bergantian sesuai status login lewat `context.watch<AuthState>()`). Drawer yang sama dipakai di semua halaman.
+- Opsi **Home**, **Project List**, **Add Project**, **Experience List**, **Add Experience**, serta **Login** atau **Logout** (bergantian sesuai status login lewat `context.watch<AuthState>()`). Drawer yang sama dipakai di semua halaman.
 - Add Project dan Add Experience dilindungi `ensureLoggedIn()`. Jika pengguna logout dari halaman formulir, ia dikembalikan ke Home.
 - Berpindah halaman memakai `Navigator.pushReplacement()`. Opsi halaman yang sedang aktif disorot (`selected`), dan jika ditekan hanya menutup drawer tanpa membuat halaman baru.
 
@@ -29,6 +33,20 @@ Aplikasi mobile Flutter untuk portofolio pribadi milik **Adriana Ainurrahmah Dam
 - `LoginScreen` dan `ensureLoggedIn()` (`lib/widgets/auth_guard.dart`) sebagai route guard.
 - `lib/config.dart`: URL backend diatur lewat `--dart-define=API_BASE_URL=...` (default `http://10.0.2.2:8000` untuk emulator Android).
 - `AndroidManifest.xml`: izin `INTERNET` dan `usesCleartextTraffic` untuk HTTP lokal.
+
+**Integrasi Experience (Tugas 9)**
+
+| Operasi | Endpoint | Autentikasi | Di aplikasi |
+| --- | --- | --- | --- |
+| Daftar | `GET /api/v1/experience/` | Publik | `ExperienceListScreen` |
+| Tambah | `POST /api/v1/experience/` | `Authorization: Token <key>` (superuser) | `ExperienceFormPage` |
+| Edit | `PATCH /api/v1/experience/<id>/` | Token (superuser/grup Editor) | Tombol Edit di `ExperienceDetailScreen` |
+| Hapus | `DELETE /api/v1/experience/<id>/` | Token (superuser) | Tombol Hapus di `ExperienceDetailScreen` |
+
+- **Model `Experience`** (`lib/models/experience.dart`) mengikuti `ExperienceSerializer`: `title`, `category`, `description`, `thumbnail`, dan `ended_at` dikirim ke server. Field read-only (`id`, `category_display`, `started_at`, `is_ongoing`, `star_count`, `starred_by_names`) diberi `@JsonKey(includeToJson: false)`. Field opsional punya default: `category` `'full-time'`, `thumbnail` `null` menjadi `''`, `is_ongoing` `true`, dan `star_count` `0`. `ended_at` dikirim sebagai tanggal UTC (`2026-10-31T00:00:00.000Z`) agar tidak menjadi datetime naive di Django.
+- **`ExperienceListScreen`** memakai `FutureBuilder` (Future dibuat di `initState`) dan `RefreshIndicator`, dengan kondisi loading, error + tombol **Coba Lagi**, dan kosong ("Belum ada pengalaman."). Tiap kartu menampilkan judul, kategori, periode (mis. `Agu 2026 – Sekarang`), dan deskripsi. Tombol **Tambah** (FAB) meminta login lalu membuka formulir; setelah berhasil, daftar dimuat ulang.
+- **`ExperienceDetailScreen`** menampilkan seluruh field: gambar thumbnail (hanya jika URL tidak kosong, dengan `errorBuilder` jika gagal dimuat), judul, kategori, status, deskripsi, tanggal mulai, tanggal selesai, URL thumbnail, dan jumlah bintang beserta nama pemberinya. Tombol Edit dan Hapus (dengan konfirmasi) butuh login.
+- **`ExperienceFormPage`** mengirim `POST` (tambah) atau `PATCH` (edit, field terisi data lama) memakai token dari `AuthState`. Dialog sukses punya tombol **Tambah Lagi** (formulir dikosongkan) dan **Lihat Daftar** (kembali ke daftar yang sudah dimuat ulang). Error ditangani: 401 → sesi dihapus lalu diminta login ulang; 400/403/500 atau tidak ada koneksi → SnackBar.
 
 **Formulir Tambah Proyek (`ProjectFormPage`, `lib/screens/project_form.dart`)**
 - Field mengikuti `ProjectSerializer` milikku (bukan contoh Burhan): Nama Proyek (`title`), Peran / Posisi (`role`), Deskripsi Proyek (`description`), dan Link Proyek (`link`). Field Kategori dan Teknologi dari Tutorial 09 dihapus karena tidak ada di serializer.
@@ -47,12 +65,12 @@ Field dan aturannya mengikuti model `Experience` dan `ExperienceForm` di reposit
 | URL Thumbnail / Logo | `thumbnail` (`URLField(blank=True)`) | `TextFormField` + keyboard URL | Opsional; jika diisi harus URL `http`/`https`, maks. 200 karakter |
 | Masih berlangsung + Tanggal Selesai | `ended_at` (`blank=True`, kosong = `is_ongoing`) | `SwitchListTile` + `showDatePicker()` | Wajib dipilih jika tidak sedang berlangsung, tidak boleh di masa depan |
 
-`started_at` tidak dimasukkan ke formulir karena di model diisi otomatis (`auto_now_add=True`).
+`started_at` tidak dimasukkan ke formulir karena di model diisi otomatis (`auto_now_add=True`); nilainya ditampilkan di halaman detail.
 
 **Perilaku formulir**
 - Isian kosong atau yang hanya berisi spasi ditolak, dan pesan kesalahan tampil di bawah kolom terkait.
-- Tombol **Simpan** memanggil `FormState.validate()`. Ringkasan isian tampil dalam `AlertDialog` (lewat `showDialog()`) hanya jika semua input valid (untuk proyek: setelah server membalas 201). Formulir Pengalaman masih lokal dan akan dihubungkan ke `/api/v1/experience/` pada Tugas 9.
-- Tombol **OK** menutup dialog dan pengguna kembali ke formulir dengan isian yang masih utuh.
+- Tombol **Simpan** memanggil `FormState.validate()`. Ringkasan isian tampil dalam `AlertDialog` (lewat `showDialog()`) hanya jika semua input valid dan server membalas sukses (201 untuk tambah, 200 untuk edit).
+- Pada formulir proyek, tombol **OK** menutup dialog dan formulir dikosongkan. Pada formulir pengalaman, pengguna memilih **Tambah Lagi** atau **Lihat Daftar**.
 - Seluruh isi formulir dibungkus `SingleChildScrollView`, jadi semua input dan tombol Simpan tetap bisa dijangkau di layar sempit atau saat keyboard tampil.
 
 **Tambahan di luar checklist**
@@ -60,7 +78,8 @@ Field dan aturannya mengikuti model `Experience` dan `ExperienceForm` di reposit
 - Tombol Simpan (`SaveButton`) dan dialog ringkasan (`showSummaryDialog`) dipakai bersama oleh kedua formulir (`lib/widgets/form_widgets.dart`).
 - Penghitung karakter (`maxLength`), keyboard URL untuk field tautan dan thumbnail, serta `textInputAction: next`.
 - Widget test mensimulasikan layar ponsel 390×844 dan menguji alur kartu, drawer, tombol kembali perangkat, input valid/tidak valid, dan dialog.
-- Test integrasi tanpa server: `test/helpers/fake_backend.dart` meniru endpoint DRF dengan `MockClient` (token valid/kedaluwarsa, 400/401/500), dipakai oleh `api_client_test.dart` dan `widget_test.dart`.
+- Test integrasi tanpa server: `test/helpers/fake_backend.dart` meniru endpoint DRF (`projects/`, `experience/` termasuk `PATCH`/`DELETE`, `auth/token/`, `auth/logout/`) dengan `MockClient`, lengkap dengan token valid/dicabut dan status 400/401/404/500. Dipakai oleh `api_client_test.dart` (model JSON, setiap metode `ApiClient`, `AuthState`) dan `widget_test.dart` (alur layar). Total 43 test.
+- `PATCH` dan `DELETE` terautentikasi untuk Experience (di luar checklist Tugas 9).
 - CI/CD GitHub Actions (`.github/workflows/main.yaml`): job `build` (very_good_workflows: build_runner, format, analyze, test + coverage) dan job `build_apk` yang mengunggah artefak `app-release-apk`.
 - Perbaikan overflow di layar sempit pada `InfoCard`, `ItemCard` (dengan `FittedBox`), dan header drawer.
 
@@ -71,7 +90,8 @@ lib/
 ├── main.dart                     # MyApp: MultiProvider + MaterialApp
 ├── config.dart                   # apiBaseUrl (--dart-define=API_BASE_URL)
 ├── models/
-│   └── project.dart              # Project (@JsonSerializable) -> project.g.dart
+│   ├── project.dart              # Project (@JsonSerializable) -> project.g.dart
+│   └── experience.dart           # Experience (@JsonSerializable) -> experience.g.dart
 ├── services/
 │   ├── api_client.dart           # ApiClient + ApiException
 │   └── auth_state.dart           # AuthState (ChangeNotifier)
@@ -80,7 +100,9 @@ lib/
 │   ├── project_list_screen.dart  # ProjectListScreen (FutureBuilder)
 │   ├── project_detail_screen.dart# ProjectDetailScreen
 │   ├── project_form.dart         # ProjectFormPage (POST ke API)
-│   ├── experience_form.dart      # ExperienceFormPage
+│   ├── experience_list_screen.dart   # ExperienceListScreen (FutureBuilder)
+│   ├── experience_detail_screen.dart # ExperienceDetailScreen (Edit/Hapus)
+│   ├── experience_form.dart      # ExperienceFormPage (POST/PATCH ke API)
 │   └── login_screen.dart         # LoginScreen
 ├── widgets/
 │   ├── info_card.dart            # InfoCard
@@ -89,10 +111,11 @@ lib/
 │   ├── auth_guard.dart           # ensureLoggedIn()
 │   └── form_widgets.dart         # SaveButton + showSummaryDialog
 └── utils/
-    └── validators.dart           # Validators (logika validasi formulir)
+    ├── validators.dart           # Validators (logika validasi formulir)
+    └── formatters.dart           # formatDate / formatMonthYear
 test/
 ├── helpers/fake_backend.dart     # backend DRF palsu (MockClient)
-├── api_client_test.dart          # model JSON, ApiClient, AuthState
+├── api_client_test.dart          # model JSON, ApiClient (project + experience), AuthState
 ├── widget_test.dart              # UI, navigasi, login, formulir
 └── validators_test.dart          # unit test validator
 .github/workflows/main.yaml       # CI (analyze + test) dan CD (APK)
@@ -127,14 +150,26 @@ Lalu jalankan aplikasi sesuai target:
 | HP Android (USB) | `adb reverse tcp:8000 tcp:8000` lalu `flutter run --dart-define=API_BASE_URL=http://localhost:8000` |
 | Backend PWS | `flutter run --dart-define=API_BASE_URL=https://adriana-ainurrahmah-myportofolio.pws.cs.ui.ac.id` |
 
-Login memakai akun Django (superuser untuk menambah proyek).
+Login memakai akun Django. Menambah proyek/pengalaman dan menghapus pengalaman butuh superuser; mengedit pengalaman juga bisa oleh anggota grup Editor.
 
-Pemeriksaan kualitas kode dan test:
+### Verifikasi end-to-end (untuk asisten dosen)
+
+1. Jalankan backend lokal (`python manage.py runserver`) atau pakai backend PWS di atas, lalu jalankan aplikasi dengan `API_BASE_URL` yang sesuai.
+2. Buka **Lihat Pengalaman** tanpa login → daftar tampil dari `GET /api/v1/experience/`.
+3. Tekan **Tambah** → diarahkan ke layar Login → setelah login, isi formulir lalu Simpan → pilih **Lihat Daftar**; entri baru langsung muncul. Cek juga di halaman web Django.
+4. Uji 401: login di aplikasi, hapus token pengguna lewat Django Admin (**Auth Token › Tokens**) atau `python manage.py shell -c "from rest_framework.authtoken.models import Token; Token.objects.all().delete()"`, lalu kirim formulir → sesi dihapus dan layar Login muncul.
+5. Logout lewat drawer atau kartu **Logout** → token dicabut di server (`POST /api/v1/auth/logout/` → 204).
+
+Pemeriksaan kualitas kode dan test (sama seperti CI):
 
 ```bash
+dart run build_runner build --delete-conflicting-outputs
+dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
 ```
+
+APK release terbaru bisa diunduh dari artefak `app-release-apk` di tab [Actions](https://github.com/adiradmnk/myportofolio_mobile/actions/workflows/main.yaml). APK ini mengarah ke backend PWS, atau ke variabel repositori `API_BASE_URL` jika diisi.
 
 ## Progres Mingguan
 
@@ -145,6 +180,7 @@ flutter test
 | Tutorial 09 | Navigation, Layouts, Forms | Migrasi ke `material_ui`, `LeftDrawer`, `ProjectFormPage` dengan dialog ringkasan, navigasi kartu, refactor ke `screens/` dan `widgets/` |
 | Tugas 8 | Navigation, Layouts, Forms | `ExperienceFormPage` sesuai model `Experience` (date picker, switch masih berlangsung, validasi panjang/URL/tanggal), field `role` di formulir proyek sesuai model `Project`, opsi drawer Add Experience, validator terpisah dan teruji, perbaikan layout layar sempit |
 | Tutorial 10 | Backend Integration, Auth, CI/CD | Token auth + CORS + endpoint login/logout di Django, model `Project` json_serializable, `ApiClient`, `AuthState` + `MultiProvider`, daftar/detail proyek dengan `FutureBuilder`, `LoginScreen` + route guard, POST proyek bertoken, test dengan `MockClient`, GitHub Actions CI/CD |
+| Tugas 9 | Backend Integration, Auth, CI/CD | Model `Experience` json_serializable, `GET`/`POST`/`PATCH`/`DELETE` experience di `ApiClient`, `ExperienceListScreen` + `ExperienceDetailScreen`, formulir pengalaman terhubung API (tambah & edit) dengan penanganan 401, kartu & drawer Experience List, `FakeBackend` diperluas (43 test), panduan verifikasi end-to-end |
 
 ## AI Disclosure
 
@@ -154,7 +190,8 @@ flutter test
   - Tutorial 09 & Tugas 8: refactor ke `lib/screens/` dan `lib/widgets/`, migrasi impor ke `material_ui`, `LeftDrawer`, `ProjectFormPage`, `ExperienceFormPage`, `Validators`, `SaveButton`/`showSummaryDialog`, serta unit test dan widget test.
   - Tutorial 10 (Django): `TokenAuthentication`, `django-cors-headers`, endpoint `auth/token/` dan `auth/logout/`, penyesuaian test API (403 → 401 untuk tamu), dan test baru untuk token.
   - Tutorial 10 (Flutter): model `Project`, `ApiClient`, `AuthState`, `LoginScreen`, `ensureLoggedIn`, daftar/detail proyek, POST bertoken, `FakeBackend` + test, dan workflow GitHub Actions.
-  - Menyusun draf README, termasuk draf jawaban pertanyaan reflektif Tugas 7 dan Tugas 8.
+  - Tugas 9: model `Experience`, metode experience di `ApiClient`, `ExperienceListScreen`, `ExperienceDetailScreen` (Edit/Hapus), refactor `ExperienceFormPage` ke API, `formatters.dart`, perluasan `FakeBackend`, dan test baru.
+  - Menyusun draf README, termasuk draf jawaban pertanyaan reflektif Tugas 7, Tugas 8, dan Assignment 9.
 - **Strategi prompting:** Saya memberikan seluruh teks tugas (checklist, petunjuk, rubrik, pertanyaan reflektif) dan teks Tutorial 09, lalu meminta agar implementasi mengikuti pola tutorial (nama field, `pushReplacement` di drawer, `push` di kartu, struktur folder), agar isi README sesuai dengan kode yang ada, dan agar fitur diuji di layar selebar ponsel.
 - **Log prompting (ringkas):**
   1. "Kerjakan Tugas 7 sesuai checklist ini; README harus sesuai dengan kode." → warna per tombol + README.
@@ -162,10 +199,14 @@ flutter test
   3. Saya menempelkan teks Tutorial 09 → AI menyesuaikan diri: impor diganti ke `material_ui`, `item_card.dart` diganti nama menjadi `project_card.dart`, dan field formulir proyek disamakan dengan tutorial.
   4. "Apakah sudah mengikuti repo `myportofolio` aku?" → AI membaca `main/models.py` dan `main/forms.py`, lalu menemukan bahwa tidak ada model Education. Formulir Edukasi diganti menjadi Formulir Pengalaman (`Experience`), formulir proyek ditambahi field `role`, dan batas validasi disesuaikan dengan model.
   5. Saya menempelkan teks Tutorial 10 → AI mengerjakan bagian Django dan Flutter. Field model disesuaikan dengan `ProjectSerializer` milikku, bukan contoh di tutorial.
+  6. Saya menempelkan teks Assignment 9 → AI memilih bagian **Experience** (satu-satunya bagian selain Project yang punya endpoint `/api/v1/experience/` dan formulir di Tugas 8), membaca `ExperienceSerializer` untuk menentukan field read-only, lalu menambahkan `PATCH`/`DELETE` untuk mengejar nilai 4.
 - **Keterbatasan AI & perbaikan manual/iteratif:**
   - Versi pertama AI masih memakai `package:flutter/material.dart`, sehingga `flutter analyze` di Flutter 3.50 memberi peringatan deprecated. Masalah ini baru diperbaiki setelah saya memberikan teks Tutorial 09 yang menjelaskan migrasi ke `material_ui`. Pelajarannya, AI tidak selalu tahu perubahan SDK terbaru.
   - Kesalahan terbesar: AI awalnya membuat formulir **Edukasi** dengan field umum (institusi, jenjang, IPK) tanpa mengecek repositori Django-ku, padahal di sana tidak ada model Education. Hal ini baru ketahuan setelah saya bertanya apakah formulirnya sudah mengikuti repo `myportofolio`. Formulir lalu diganti menjadi **Pengalaman** sesuai model `Experience`. Pelajarannya, AI cenderung mengarang struktur data yang masuk akal kalau tidak diberi sumber yang sebenarnya, jadi model data harus selalu dicek ke kode aslinya.
   - Tutorial 10 memakai field contoh Burhan (`tech_stack`, `project_url`, `project_image_url`), padahal `ProjectSerializer` milikku berisi `title`, `role`, `description`, `link`. Model Flutter dan formulir disesuaikan dengan serializer milikku sesuai prinsip tutorial ("sesuaikan klien dengan skema backend"). Karena serializer-ku tidak punya field gambar, layar detail tidak menampilkan gambar proyek.
+  - Tugas 9: tombol **Tambah Lagi** awalnya tidak mengosongkan formulir. Penyebabnya, `initialValue` field teks diambil dari state yang baru disimpan, sehingga `FormState.reset()` mengembalikan isian lama. Bug ini tertangkap widget test dan diperbaiki dengan mengambil `initialValue` dari `widget.initial`. Ada juga test yang keliru: test mengira formulir belum kosong karena menemukan teks "Software Engineer Intern", padahal itu `hintText`. Test diubah agar memeriksa isi `controller`.
+  - Tugas 9: test palsu dengan `MockClient` tidak membuktikan backend sungguhan menerima format yang sama. Karena itu, request yang persis sama dengan `Experience.toJson()` saya kirim ke Django asli (`APIClient` DRF). Hasilnya: GET tanpa login 200, POST tanpa token 401, POST dengan token 201 (`ended_at` UTC dan `thumbnail` kosong diterima), PATCH 200, DELETE 204, dan token yang sudah di-logout ditolak 401.
+  - Saat menulis `showSummaryDialog<T>` generik, nilai default `const {'OK': null}` membuat `T` disimpulkan sebagai `Never` sehingga kompilasi gagal. Parameter diubah menjadi nullable dengan default di dalam fungsi.
   - Setelah `TokenAuthentication` menjadi kelas autentikasi pertama, 4 test API Django lama gagal karena tamu kini mendapat 401 (bukan 403). Test tersebut disesuaikan: tamu → 401, pengguna biasa yang login → 403.
   - Widget test menemukan bug: indikator loading tombol Simpan terus berputar selama dialog sukses terbuka. Loading kini dimatikan sebelum dialog tampil.
   - Field formulir proyek versi awal buatan AI (judul, URL, switch unggulan) tidak sama dengan tutorial, jadi saya minta disesuaikan.
@@ -230,3 +271,31 @@ flutter test
 
 4. **`GlobalKey<FormState>`, `validator`, dan `validate()`.**
    `GlobalKey<FormState>` (`_formKey`) dipasang pada widget `Form` sehingga state formulir bisa diakses dari luar field, misalnya dari tombol Simpan, lewat `_formKey.currentState`. Setiap `TextFormField` memiliki `validator` yang mengembalikan `null` jika valid atau sebuah pesan kesalahan. Saat Simpan ditekan, `_formKey.currentState!.validate()` menjalankan semua validator sekaligus, menampilkan pesan kesalahan di bawah field yang gagal, dan mengembalikan `true` hanya jika semuanya lolos. Setelah itu `save()` memanggil `onSaved` tiap field untuk menyimpan nilai yang sudah di-`trim()`, lalu `showSummaryDialog()` menampilkan `AlertDialog`. Contoh nilai yang ditolak: `github.com/adiradmnk` di field URL Thumbnail / Logo. Walaupun field ini memakai `TextInputType.url`, keyboard hanya sekadar saran tampilan (misalnya menampilkan tombol `/` dan `.com`). Keyboard tidak memaksa adanya `https://`, dan di browser atau dengan keyboard fisik pengguna tetap bisa mengetik atau menempel teks apa saja. Contoh lainnya: isian `   ` (hanya spasi) di Judul Pengalaman yang secara teknis tidak kosong, atau judul lebih dari 255 karakter yang tidak akan muat di `CharField(max_length=255)` milik model Django. Begitu juga date picker: ia memang membatasi pilihan tanggal, tetapi aturan "wajib diisi kecuali masih berlangsung" tetap harus dicek oleh validator. Aturan seperti ini hanya bisa ditegakkan oleh `validator` (di proyek ini dipusatkan di `Validators`).
+
+### Assignment 9
+
+1. **`@JsonSerializable(fieldRename: FieldRename.snake)` dan `@JsonKey(includeToJson: false)` dibanding `Map` mentah.**
+   Dengan `Map<String, dynamic>` mentah, setiap widget harus mengetik sendiri nama key JSON sebagai string (`'ended_at'`, `'category_display'`), melakukan cast tipe sendiri, dan mengingat field mana yang tidak boleh dikirim. Salah ketik baru ketahuan saat runtime, biasanya sebagai `null` diam-diam atau error 400 dari DRF. Dengan model `Experience`, nama dan tipe field dicek compiler, `fieldRename: FieldRename.snake` memetakan `endedAt` ↔ `ended_at` dan `categoryDisplay` ↔ `category_display` secara otomatis, dan kode `fromJson`/`toJson` dibuat oleh `build_runner`, jadi konsisten di semua layar (list, detail, form, test). `@JsonKey(includeToJson: false)` menandai field yang dimiliki server. Contoh bug yang dicegah di model pengalamanku: saat mengedit, objek `Experience` hasil `GET` berisi `id`, `started_at`, `is_ongoing`, `category_display`, dan `star_count`. Kalau `Map` hasil GET itu langsung dikirim ulang lewat `PATCH`, klien akan ikut mengirim field read-only, misalnya `is_ongoing: true` dan `star_count: 1`. Field ini diabaikan DRF dan menyesatkan, karena pengguna mengira statusnya ikut berubah. Lebih berbahaya lagi kalau suatu saat field itu tidak read-only di serializer, misalnya `started_at` ikut tertimpa. Dengan `includeToJson: false`, `toJson()` hanya menghasilkan `title`, `category`, `description`, `thumbnail`, dan `ended_at` (diuji di `test/api_client_test.dart`). Selain itu, `@JsonKey(defaultValue: '')` pada `thumbnail` mencegah crash `type 'Null' is not a subtype of type 'String'` karena `URLField(null=True)` di Django bisa membalas `null`. Custom `toJson` pada `ended_at` mengirim tanggal sebagai UTC sehingga Django tidak menerima datetime naive.
+
+2. **`Future` di `initState()` dan `ApiException` alih-alih `null`.**
+   `build()` bisa dipanggil berkali-kali: setiap `setState`, perubahan `MediaQuery` (mis. keyboard muncul atau layar diputar), atau saat provider yang di-`watch` berubah (mis. `AuthState` setelah login). Jika `getExperiences()` dipanggil di dalam `build()`, setiap rebuild membuat `Future` baru. Akibatnya request HTTP terkirim berulang, `FutureBuilder` kembali ke state loading (layar berkedip), dan bisa terjadi loop: data datang → rebuild → request lagi. Dengan membuat `Future` sekali di `initState()` dan menyimpannya di field `_experiencesFuture`, `FutureBuilder` selalu mengamati Future yang sama. Request baru hanya dibuat secara sengaja lewat `_reload()` (pull-to-refresh, tombol Coba Lagi, atau setelah tambah/edit/hapus). Melempar `ApiException` lebih baik daripada mengembalikan `null` karena tiga hal. (a) Tipe kembalian tetap kuat (`Future<List<Experience>>`, bukan `List<Experience>?`), sehingga pemanggil tidak bisa lupa mengecek `null`. (b) `null` tidak membawa informasi apa pun, sedangkan `ApiException.statusCode` membedakan 401 (hapus sesi dan login ulang), 403 (bukan pemilik), 400 (data tidak valid), dan 500. (c) Exception otomatis diteruskan ke `FutureBuilder` sebagai `snapshot.hasError` dan ke blok `try/on ApiException` di formulir, sehingga UI error, tombol Coba Lagi, dan SnackBar muncul tanpa kode tambahan. Kalau `null` dikembalikan, daftar akan terlihat "kosong" padahal server sedang error, dan pengguna tidak bisa membedakan "belum ada pengalaman" dengan "gagal memuat".
+
+3. **`SessionAuthentication` vs `TokenAuthentication`.**
+   `SessionAuthentication` menyimpan status login di server (tabel session) dan mengandalkan cookie `sessionid` yang dikirim otomatis oleh browser. Karena cookie terkirim otomatis, request yang mengubah data juga harus membawa token CSRF untuk mencegah serangan CSRF. Cara ini cocok untuk halaman web Django (template, AJAX di Tutorial 04/07). `TokenAuthentication` bersifat stateless dari sisi klien: setelah `POST /api/v1/auth/token/`, klien menyimpan token dan mengirimkannya secara eksplisit di header `Authorization: Token <key>` pada setiap request. Tidak ada cookie dan tidak perlu CSRF, karena token tidak pernah dilampirkan otomatis oleh browser. Aplikasi Flutter (Android maupun web) tidak punya cookie jar dan alur CSRF seperti browser, dan mengelola cookie serta CSRF secara manual di `http.Client` itu rumit, jadi token adalah pilihan yang wajar. Token juga bisa dicabut per perangkat (`api_logout` menghapus `request.auth`), dan tamu tanpa token mendapat 401 yang jelas sehingga `AuthState` tahu harus meminta login ulang. `SessionAuthentication` tetap diaktifkan (diletakkan setelah `TokenAuthentication` di `DEFAULT_AUTHENTICATION_CLASSES`) karena backend yang sama juga melayani website Django: halaman web dan AJAX-nya (mis. tombol star dan form di halaman Experience) memakai login session. Dengan keduanya aktif, DRF mencoba token dulu lalu session, jadi klien mobile dan web memakai endpoint `/api/v1/` yang sama tanpa duplikasi.
+
+4. **Job `build` dan `build_apk`, serta `*.g.dart` di `.gitignore`.**
+   Job `build` memanggil reusable workflow `VeryGoodOpenSource/very_good_workflows/.../flutter_package.yml@v2`. Dari log run di repo ini, langkah-langkahnya:
+   - Setup Flutter (channel stable).
+   - Install Dependencies (`flutter pub get`).
+   - Run Setup, berisi perintah dari input `setup`, yaitu `dart run build_runner build --delete-conflicting-outputs` untuk membuat `*.g.dart`.
+   - Check Formatting (`dart format --set-exit-if-changed`, gagal jika ada berkas yang belum diformat).
+   - Analyze (`flutter analyze`).
+   - Run Tests (`flutter test --coverage`), lalu pengecekan cakupan terhadap `min_coverage` (di sini 0) dengan mengecualikan `**/*.g.dart` lewat `coverage_excludes`.
+
+   Langkah opsional seperti Bloc Lint dan Cognitive Complexity dilewati karena tidak diaktifkan. Job ini memastikan setiap push ke `main` (dan setiap pull request) terformat, bebas isu analyzer, dan lulus 43 test. Job `build_apk` punya `needs: build`, jadi hanya berjalan jika `build` hijau. Isinya:
+   - Menyiapkan Java 17 dan Flutter.
+   - `flutter pub get` dan `build_runner`.
+   - `flutter build apk --release --dart-define=API_BASE_URL=...` (variabel repositori `vars.API_BASE_URL`, atau URL PWS jika kosong).
+   - Mengunggah `build/app/outputs/flutter-apk/app-release.apk` sebagai artefak `app-release-apk` dengan `actions/upload-artifact@v4`.
+
+   Inilah bagian CD-nya: setiap commit yang lolos CI menghasilkan APK yang bisa langsung diunduh dan dipasang. Job ini sempat gagal di run pertama karena versi Android Gradle Plugin terlalu lama, dan itulah gunanya CD menjalankan build sungguhan, bukan hanya analyze. `*.g.dart` tetap dimasukkan ke `.gitignore` karena berkas itu hasil turunan dari `project.dart`/`experience.dart`, bukan sumber yang ditulis manusia. Sumber kebenarannya adalah anotasi di model, dan CI membuat ulang berkas itu secara deterministik lewat `build_runner` sebelum analyze, test, dan build. Kalau di-commit, berkas generated bisa tidak sinkron dengan model (lupa menjalankan ulang `build_runner` setelah menambah field), memicu konflik merge yang tidak perlu, dan membuat diff penuh kode boilerplate yang menyulitkan review. Dengan meng-generate ulang di CI, build juga sekaligus membuktikan bahwa model bisa di-generate dari nol.

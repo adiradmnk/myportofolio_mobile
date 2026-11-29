@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:myportofolio_mobile/config.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
 import 'package:myportofolio_mobile/models/project.dart';
 
 /// Exception yang dilempar ketika API membalas dengan status non-2xx.
@@ -83,6 +84,58 @@ class ApiClient {
     return Project.fromJson(decoded);
   }
 
+  /// `GET /api/v1/experience/` (publik). Diurutkan server dari
+  /// `started_at` terbaru.
+  Future<List<Experience>> getExperiences() async {
+    final response = await _client.get(
+      _uri('/api/v1/experience/'),
+      headers: const {'Accept': 'application/json'},
+    );
+    _ensureSuccess(response);
+
+    return (_decode(response) as List<dynamic>)
+        .map((item) => Experience.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// `POST /api/v1/experience/` dengan token (hanya superuser).
+  Future<Experience> createExperience(
+    Experience experience, {
+    required String token,
+  }) async {
+    final response = await _client.post(
+      _uri('/api/v1/experience/'),
+      headers: _authHeaders(token),
+      body: jsonEncode(experience.toJson()),
+    );
+    _ensureSuccess(response);
+    return Experience.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  /// `PATCH /api/v1/experience/<id>/` dengan token (superuser atau grup
+  /// Editor). Semua field yang bisa ditulis dikirim ulang.
+  Future<Experience> updateExperience(
+    Experience experience, {
+    required String token,
+  }) async {
+    final response = await _client.patch(
+      _uri('/api/v1/experience/${experience.id}/'),
+      headers: _authHeaders(token),
+      body: jsonEncode(experience.toJson()),
+    );
+    _ensureSuccess(response);
+    return Experience.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  /// `DELETE /api/v1/experience/<id>/` dengan token (hanya superuser, 204).
+  Future<void> deleteExperience(String id, {required String token}) async {
+    final response = await _client.delete(
+      _uri('/api/v1/experience/$id/'),
+      headers: _authHeaders(token),
+    );
+    _ensureSuccess(response);
+  }
+
   /// `POST /api/v1/auth/token/`: menukar username + password menjadi token.
   Future<String> obtainToken(String username, String password) async {
     final response = await _client.post(
@@ -104,6 +157,10 @@ class ApiClient {
     );
     _ensureSuccess(response);
   }
+
+  /// Decode body sebagai UTF-8 agar karakter non-ASCII tidak rusak.
+  Object? _decode(http.Response response) =>
+      jsonDecode(utf8.decode(response.bodyBytes));
 
   void _ensureSuccess(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {

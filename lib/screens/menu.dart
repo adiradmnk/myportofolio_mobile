@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
 import 'package:myportofolio_mobile/widgets/info_card.dart';
@@ -27,6 +28,12 @@ class MyHomePage extends StatelessWidget {
       Colors.green,
       destination: (_) => const ProjectFormPage(),
       requiresLogin: true,
+    ),
+    ItemHomepage(
+      "Lihat Pengalaman",
+      Icons.work_history,
+      Colors.teal,
+      destination: (_) => const ExperienceListScreen(),
     ),
     ItemHomepage(
       "Tambah Pengalaman",
