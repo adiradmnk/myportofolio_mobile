@@ -184,35 +184,38 @@ APK release terbaru bisa diunduh dari artefak `app-release-apk` di tab [Actions]
 
 ## AI Disclosure
 
-- **Tools:** Claude (Anthropic).
-- **Bagian yang dibantu:**
-  - Tugas 7: menambahkan atribut `color` pada `ItemHomepage` dan memakainya di `ItemCard`, serta komentar dokumentasi (`///`) pada class.
-  - Tutorial 09 & Tugas 8: refactor ke `lib/screens/` dan `lib/widgets/`, migrasi impor ke `material_ui`, `LeftDrawer`, `ProjectFormPage`, `ExperienceFormPage`, `Validators`, `SaveButton`/`showSummaryDialog`, serta unit test dan widget test.
-  - Tutorial 10 (Django): `TokenAuthentication`, `django-cors-headers`, endpoint `auth/token/` dan `auth/logout/`, penyesuaian test API (403 → 401 untuk tamu), dan test baru untuk token.
-  - Tutorial 10 (Flutter): model `Project`, `ApiClient`, `AuthState`, `LoginScreen`, `ensureLoggedIn`, daftar/detail proyek, POST bertoken, `FakeBackend` + test, dan workflow GitHub Actions.
-  - Tugas 9: model `Experience`, metode experience di `ApiClient`, `ExperienceListScreen`, `ExperienceDetailScreen` (Edit/Hapus), refactor `ExperienceFormPage` ke API, `formatters.dart`, perluasan `FakeBackend`, dan test baru.
-  - Menyusun draf README, termasuk draf jawaban pertanyaan reflektif Tugas 7, Tugas 8, dan Assignment 9.
-- **Strategi prompting:** Saya memberikan seluruh teks tugas (checklist, petunjuk, rubrik, pertanyaan reflektif) dan teks Tutorial 09, lalu meminta agar implementasi mengikuti pola tutorial (nama field, `pushReplacement` di drawer, `push` di kartu, struktur folder), agar isi README sesuai dengan kode yang ada, dan agar fitur diuji di layar selebar ponsel.
-- **Log prompting (ringkas):**
-  1. "Kerjakan Tugas 7 sesuai checklist ini; README harus sesuai dengan kode." → warna per tombol + README.
-  2. "Apakah ini sudah memenuhi Tugas 8? Aku ingin nilai 4." → AI mengonfirmasi bahwa Tutorial 09 dan Tugas 8 belum dikerjakan, lalu membuat drawer dan kedua formulir.
-  3. Saya menempelkan teks Tutorial 09 → AI menyesuaikan diri: impor diganti ke `material_ui`, `item_card.dart` diganti nama menjadi `project_card.dart`, dan field formulir proyek disamakan dengan tutorial.
-  4. "Apakah sudah mengikuti repo `myportofolio` aku?" → AI membaca `main/models.py` dan `main/forms.py`, lalu menemukan bahwa tidak ada model Education. Formulir Edukasi diganti menjadi Formulir Pengalaman (`Experience`), formulir proyek ditambahi field `role`, dan batas validasi disesuaikan dengan model.
-  5. Saya menempelkan teks Tutorial 10 → AI mengerjakan bagian Django dan Flutter. Field model disesuaikan dengan `ProjectSerializer` milikku, bukan contoh di tutorial.
-  6. Saya menempelkan teks Assignment 9 → AI memilih bagian **Experience** (satu-satunya bagian selain Project yang punya endpoint `/api/v1/experience/` dan formulir di Tugas 8), membaca `ExperienceSerializer` untuk menentukan field read-only, lalu menambahkan `PATCH`/`DELETE` untuk mengejar nilai 4.
-- **Keterbatasan AI & perbaikan manual/iteratif:**
-  - Versi pertama AI masih memakai `package:flutter/material.dart`, sehingga `flutter analyze` di Flutter 3.50 memberi peringatan deprecated. Masalah ini baru diperbaiki setelah saya memberikan teks Tutorial 09 yang menjelaskan migrasi ke `material_ui`. Pelajarannya, AI tidak selalu tahu perubahan SDK terbaru.
-  - Kesalahan terbesar: AI awalnya membuat formulir **Edukasi** dengan field umum (institusi, jenjang, IPK) tanpa mengecek repositori Django-ku, padahal di sana tidak ada model Education. Hal ini baru ketahuan setelah saya bertanya apakah formulirnya sudah mengikuti repo `myportofolio`. Formulir lalu diganti menjadi **Pengalaman** sesuai model `Experience`. Pelajarannya, AI cenderung mengarang struktur data yang masuk akal kalau tidak diberi sumber yang sebenarnya, jadi model data harus selalu dicek ke kode aslinya.
-  - Tutorial 10 memakai field contoh Burhan (`tech_stack`, `project_url`, `project_image_url`), padahal `ProjectSerializer` milikku berisi `title`, `role`, `description`, `link`. Model Flutter dan formulir disesuaikan dengan serializer milikku sesuai prinsip tutorial ("sesuaikan klien dengan skema backend"). Karena serializer-ku tidak punya field gambar, layar detail tidak menampilkan gambar proyek.
-  - Tugas 9: tombol **Tambah Lagi** awalnya tidak mengosongkan formulir. Penyebabnya, `initialValue` field teks diambil dari state yang baru disimpan, sehingga `FormState.reset()` mengembalikan isian lama. Bug ini tertangkap widget test dan diperbaiki dengan mengambil `initialValue` dari `widget.initial`. Ada juga test yang keliru: test mengira formulir belum kosong karena menemukan teks "Software Engineer Intern", padahal itu `hintText`. Test diubah agar memeriksa isi `controller`.
-  - Tugas 9: test palsu dengan `MockClient` tidak membuktikan backend sungguhan menerima format yang sama. Karena itu, request yang persis sama dengan `Experience.toJson()` saya kirim ke Django asli (`APIClient` DRF). Hasilnya: GET tanpa login 200, POST tanpa token 401, POST dengan token 201 (`ended_at` UTC dan `thumbnail` kosong diterima), PATCH 200, DELETE 204, dan token yang sudah di-logout ditolak 401.
-  - Saat menulis `showSummaryDialog<T>` generik, nilai default `const {'OK': null}` membuat `T` disimpulkan sebagai `Never` sehingga kompilasi gagal. Parameter diubah menjadi nullable dengan default di dalam fungsi.
-  - Setelah `TokenAuthentication` menjadi kelas autentikasi pertama, 4 test API Django lama gagal karena tamu kini mendapat 401 (bukan 403). Test tersebut disesuaikan: tamu → 401, pengguna biasa yang login → 403.
-  - Widget test menemukan bug: indikator loading tombol Simpan terus berputar selama dialog sukses terbuka. Loading kini dimatikan sebelum dialog tampil.
-  - Field formulir proyek versi awal buatan AI (judul, URL, switch unggulan) tidak sama dengan tutorial, jadi saya minta disesuaikan.
-  - Widget test di layar 390×844 menemukan overflow yang tidak terlihat dari kode saja: `InfoCard` yang memakai lebar tetap `width / 3.5` (sudah ada sejak Tugas 7), teks `ItemCard`, dan `DrawerHeader` yang tingginya tetap. Ketiganya diperbaiki dengan `Expanded`, `FittedBox`, dan `Container`.
-  - Test awal buatan AI gagal karena mengira formulir memiliki tombol back di AppBar, padahal AppBar menampilkan ikon drawer. Test diubah agar mensimulasikan tombol kembali perangkat (`handlePopRoute`).
-  - Saya mengecek bahwa nama tombol, field, batasan validasi, dan struktur folder di README cocok dengan kode, lalu menjalankan `flutter analyze` (No issues found) dan `flutter test`. Jawaban reflektif saya baca ulang dan sesuaikan dengan pemahaman saya sendiri.
+**Tools:** Claude (Anthropic), dipakai sebagai asisten pemrograman, bukan untuk mengerjakan tugas secara utuh.
+
+**Cara saya memakai AI**
+- Saya yang menentukan arah pengerjaan setiap minggu: membaca tutorial dan checklist tugas, memilih bagian portofolio yang diintegrasikan (Experience, karena repo Django-ku hanya punya model `Project` dan `Experience`), dan memastikan field mengikuti model dan serializer di repo [`myportofolio`](https://github.com/adiradmnk/myportofolio), bukan contoh Burhan di tutorial.
+- AI saya minta membantu membuat draf kode untuk pola yang berulang, lalu draf itu saya cek dan sesuaikan.
+- Saya menjalankan `flutter analyze` dan `flutter test`, mencoba alur aplikasi, dan mencocokkan isi README dengan kode.
+
+**Bagian yang dibantu AI**
+- Draf boilerplate: model `@JsonSerializable` (`Project`, `Experience`), metode HTTP di `ApiClient`, dan kerangka layar list/detail dengan `FutureBuilder`.
+- Draf unit test dan widget test, termasuk backend tiruan dengan `MockClient` (`test/helpers/fake_backend.dart`).
+- Draf workflow GitHub Actions, dan diagnosis error build APK (versi Android Gradle Plugin terlalu lama).
+- Bantuan debugging, misalnya overflow layout di layar sempit, tombol loading yang terus berputar, dan `FormState.reset()` yang tidak mengosongkan formulir.
+- Merapikan bahasa draf README dan jawaban reflektif. Isinya saya baca ulang dan sesuaikan dengan pemahaman saya sendiri.
+
+**Strategi prompting**
+- Memberikan konteks lengkap: teks tutorial, checklist, rubrik, dan kode yang sudah ada, termasuk model dan serializer Django milik saya.
+- Meminta jawaban yang spesifik ke proyek saya, misalnya "sesuaikan dengan repo `myportofolio` aku", bukan jawaban umum.
+- Meminta setiap perubahan dibuktikan dengan `flutter analyze` dan `flutter test`.
+
+**Log prompting (ringkas)**
+1. Tugas 7: meminta warna berbeda per tombol dan README yang sesuai dengan kode.
+2. Tugas 8: menanyakan apakah checklist sudah terpenuhi, lalu menempelkan teks Tutorial 09 agar pola drawer, formulir, dan impor `material_ui` mengikuti tutorial.
+3. Tugas 8: menanyakan apakah formulir sudah mengikuti repo `myportofolio`. Dari sini ketahuan bahwa formulir Edukasi tidak punya model di Django, sehingga diganti menjadi formulir Pengalaman.
+4. Tutorial 10: menempelkan teks tutorial dan meminta model disesuaikan dengan `ProjectSerializer` milik saya.
+5. Assignment 9: menempelkan teks tugas, memilih bagian Experience, dan meminta tambahan PATCH/DELETE serta test.
+
+**Keterbatasan AI yang saya temukan dan perbaikannya**
+- **Tidak tahu konteks proyek kalau tidak diberi.** AI sempat membuat formulir Edukasi dengan field umum (institusi, jenjang, IPK), padahal repo Django saya tidak punya model Education. Saya menyadarinya saat mengecek ke repo `myportofolio`, lalu formulir diganti menjadi Pengalaman sesuai model `Experience`. Pelajarannya, struktur data harus selalu dicek ke kode aslinya.
+- **Tidak tahu perubahan SDK terbaru.** Draf awal masih memakai `package:flutter/material.dart`, yang di Flutter 3.50 sudah deprecated. Saya perbaiki mengikuti catatan di Tutorial 09 (migrasi ke `material_ui`).
+- **Mengikuti contoh tutorial terlalu harfiah.** Field contoh Burhan (`tech_stack`, `project_url`) berbeda dengan serializer saya (`title`, `role`, `description`, `link`), jadi model dan formulir disesuaikan dengan backend saya sendiri.
+- **Test dengan backend tiruan tidak cukup.** `MockClient` tidak membuktikan Django sungguhan menerima format JSON yang sama, jadi request yang sama juga diuji ke Django asli: GET publik 200, POST tanpa token 401, POST dengan token 201, PATCH 200, DELETE 204, token yang sudah di-logout 401.
+- **Kode dan test hasil AI bisa salah.** Beberapa bug baru ketahuan setelah test dijalankan dan diperbaiki: overflow di layar 390×844, loading tombol Simpan yang tidak berhenti, `reset()` formulir yang mengembalikan isian lama, dan test yang keliru membaca `hintText` sebagai isian. Setelah `TokenAuthentication` aktif, 4 test API Django lama juga harus disesuaikan karena tamu kini mendapat 401, bukan 403.
 
 ## Pertanyaan Reflektif
 
